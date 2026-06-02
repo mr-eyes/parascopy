@@ -276,7 +276,11 @@ def analyze_locus(locus, model_params, data, samples, limit_regions, assume_cn):
                 raise RuntimeError('Non-duplicated region and no pooled reads. Skipping locus {}'.format(locus.name))
             common.mkdir_clear(prefix)
             filenames.pooled = pool_reads.pool(data.bam_wrappers, prefix, locus, pool_duplications, genome,
-                samtools=args.samtools, verbose=True, write_cram=True, single_out=False)
+                # write_cram=False: pooled reads written as BAM (not CRAM). Realigned reads on large
+                # multi-paralog loci can have CIGARs extending past the CRAM slice reference extents,
+                # making the CRAM undecodable on readback ("OSError: truncated file"). BAM stores SEQ
+                # explicitly. parascopyflow local patch (CRAM-decode investigation 2026-05-31).
+                samtools=args.samtools, verbose=True, write_cram=False, single_out=False)
 
     common.log('Analyzing locus [{}]'.format(locus.name))
     filenames.subdir = os.path.join(filenames.out_dir, 'var_extra')

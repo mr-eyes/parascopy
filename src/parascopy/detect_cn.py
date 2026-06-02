@@ -491,7 +491,10 @@ def analyze_region(interval, subdir, data, samples, bg_depth, model_params, forc
             common.mkdir_clear(pooled_prefix)
             pooled_filenames = pool_reads.pool(data.bam_wrappers, pooled_prefix,
                 interval, pool_duplications, genome, samtools=args.samtools,
-                verbose=True, time_log=time_log, write_cram=args.pool_cram, single_out=False)
+                # write_cram=False: force BAM pooled reads (override --pool-cram). CRAM slices can't
+                # decode realigned reads whose CIGAR runs past the slice reference on large
+                # multi-paralog loci ("OSError: truncated file" on readback). parascopyflow local patch.
+                verbose=True, time_log=time_log, write_cram=False, single_out=False)
 
     extra_files = dict(depth='depth.csv', region_groups='region_groups.txt', windows='windows.bed',
         hmm_states='hmm_states.csv', hmm_params='hmm_params.csv',
