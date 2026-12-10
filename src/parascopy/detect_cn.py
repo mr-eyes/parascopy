@@ -411,7 +411,7 @@ def analyze_region(interval, subdir, data, samples, bg_depth, model_params, forc
 
     extra_subdir = os.path.join(subdir, 'extra')
     common.mkdir_clear(extra_subdir)
-    time_log = _TimeLogger(os.path.join(extra_subdir, 'time.log'))
+    time_log = _TimeLogger(os.devnull if args.skip_extra else os.path.join(extra_subdir, 'time.log'))
     time_log.log('Analyzing {}'.format(interval.full_name(genome)))
 
     pool_interval = get_pool_interval(interval, genome)
@@ -422,7 +422,7 @@ def analyze_region(interval, subdir, data, samples, bg_depth, model_params, forc
             pool_duplications.append(clip_duplication(dupl, pool_interval, genome))
         skip_regions = model_params.get_skip_regions(skip_regions, genome)
     else:
-        with open(os.path.join(extra_subdir, 'regions.txt'), 'w') as outp:
+        with open(os.devnull if args.skip_extra else os.path.join(extra_subdir, 'regions.txt'), 'w') as outp:
             for tup in data.table.fetch(interval.chrom_name(genome), interval.start, interval.end):
                 dupl = duplication_.Duplication.from_tuple(tup, genome)
                 if dupl.is_tangled_region:
@@ -479,7 +479,8 @@ def analyze_region(interval, subdir, data, samples, bg_depth, model_params, forc
             common.log(msg)
             raise RuntimeError('Model parameters mismatch')
 
-    _write_bed_files(interval, duplications, const_regions, genome, subdir)
+    if not args.skip_extra:
+        _write_bed_files(interval, duplications, const_regions, genome, subdir)
     pooled_prefix = os.path.join(subdir, 'pooled_reads')
     no_pooling = len(pool_duplications) == 0
     if no_pooling:
@@ -507,7 +508,8 @@ def analyze_region(interval, subdir, data, samples, bg_depth, model_params, forc
         ))
 
     results = []
-    with cn_tools.OutputFiles(extra_subdir, extra_files) as out:
+    skip = set(extra_files) - {'windows', 'gene_conversion'} if args.skip_extra else ()
+    with cn_tools.OutputFiles(extra_subdir, extra_files, skip) as out:
         cn_hmm.write_headers(out, samples)
         paralog_cn.write_headers(out, samples, args)
 
@@ -1140,6 +1142,9 @@ def parse_args(prog_name, in_argv, is_new):
         help='Do not calculate psCN profiles.')
     exec_args.add_argument('--pool-cram', action='store_true',
         help='Pool reads into CRAM files (currently, BAM by default).')
+    exec_args.add_argument('--skip-extra', action='store_true',
+        help='Do not write per-locus files that no Parascopy command reads: `bed` subdirectory and\n'
+            'files in `extra` subdirectory, except for windows.bed and gene_conversion.bed.')
     exec_args.add_argument('-@', '--threads', type=int, metavar='<int>', default=4,
         help='Number of available threads [default: %(default)s].')
     exec_args.add_argument('--clean', metavar='<str>', default='',

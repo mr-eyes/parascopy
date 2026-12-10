@@ -572,7 +572,7 @@ class DuplHierarchy:
 
 
 class OutputFiles:
-    def __init__(self, out_dir, filenames):
+    def __init__(self, out_dir, filenames, skip=()):
         """
         filenames: dictionary { key: path }, for example
         ```
@@ -581,16 +581,18 @@ class OutputFiles:
         out.a # dir/a.csv
         out.close()
         ```
+        Keys in `skip` are not written (opened as os.devnull).
         """
         self._out_dir = out_dir
         self._filenames = filenames
+        self._skip = skip
         self._files = None
 
     def open(self):
         assert self._files is None
         self._files = {}
         for key, filename in self._filenames.items():
-            path = os.path.join(self._out_dir, filename)
+            path = os.devnull if key in self._skip else os.path.join(self._out_dir, filename)
             self._files[key] = gzip.open(path, 'wt') if path.endswith('.gz') else open(path, 'w')
 
     def close(self):
