@@ -324,7 +324,8 @@ def analyze_locus(locus, model_params, data, samples, limit_regions, assume_cn):
         extra_files.update(
             dict(debug_reads='debug_reads.log.gz', debug_obs='debug_obs.log.gz', debug='debug.log.gz'))
     # Use `coord_index as coord_index` to open & close inner files.
-    with coord_index as coord_index, OutputFiles(filenames.subdir, extra_files) as out:
+    skip = ('genotypes', 'psv_use') if args.skip_extra else ()
+    with coord_index as coord_index, OutputFiles(filenames.subdir, extra_files, skip) as out:
         if args.debug:
             out.debug_reads.write('sample\tname\thash\n')
             _debug_write_read_hashes(filenames.pooled, genome.filename, samples, out.debug_reads)
@@ -558,6 +559,8 @@ def main(prog_name=None, in_argv=None):
     exec_args.add_argument('--regions-subset', nargs='+', metavar='<str> [<str> ...]',
         help='Additionally filter input regions: only use regions with names that are in this list.\n'
             'If the first argument is "!", only use regions not in this list.')
+    exec_args.add_argument('--skip-extra', action='store_true',
+        help='Do not write per-locus files genotypes.csv and psv_use.csv in `var_extra` subdirectory.')
     exec_args.add_argument('--clean', metavar='<str>', default='',
         help='Which temporary files to remove (multi-letter code, default: empty):\n'
             '    v - files in `var_extra` subdirectories,\n'
