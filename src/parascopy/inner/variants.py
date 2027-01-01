@@ -5,7 +5,7 @@ import pysam
 import numpy as np
 from enum import Enum
 from scipy.stats import poisson, multinomial, fisher_exact, binom
-from scipy.special import logsumexp, gammaln
+from scipy.special import comb, logsumexp, gammaln
 from functools import lru_cache
 from collections import namedtuple, defaultdict, OrderedDict
 
@@ -246,13 +246,17 @@ def _fill_psv_gts(sample_id, cns, psv_infos, psv_counts, psv_start_ix, psv_end_i
         psv_info.sample_infos[sample_id] = sample_info = SamplePsvInfo(cns[0])
 
         for sample_cn in cns:
+            # Number of possible psCN tuples. Too many: skip before the costly precomputation, not after it.
+            n_copies = len(psv_info.allele_corresp)
+            if comb(sample_cn + n_copies - 1, n_copies - 1, exact=True) > max_genotypes:
+                continue
+
             precomp_data = psv_info.precomp_datas.get(sample_cn)
             if precomp_data is None:
                 precomp_data = _PrecomputedData(psv_info.allele_corresp, sample_cn)
                 psv_info.precomp_datas[sample_cn] = precomp_data
-            if precomp_data.n_poss_pscns <= max_genotypes:
-                _, probs = genotype_likelihoods(sample_cn, counts.allele_counts, gt_counts=precomp_data.psv_genotypes)
-                sample_info.psv_gt_probs[sample_cn] = probs
+            _, probs = genotype_likelihoods(sample_cn, counts.allele_counts, gt_counts=precomp_data.psv_genotypes)
+            sample_info.psv_gt_probs[sample_cn] = probs
 
 
 def calculate_all_psv_gt_probs(region_group_extra, max_agcn, max_genotypes):
